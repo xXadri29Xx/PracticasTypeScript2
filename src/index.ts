@@ -1,22 +1,26 @@
-import express from "express";
-import dotenv from "dotenv";
-import authRoutes from "./routes/auth";
-import productRoutes from "./routes/products"
-import cartRoutes from "./routes/cart"
-import { connectToMongoDB } from "./mongodb";
+import { ApolloServer } from "apollo-server";
+import { typeDefs } from "./graphql/schema";
+import { resolvers } from "./graphql/resolvers";
+import { connectToMongoDB } from "./db/mongo";
+import { getUserFromToken } from "./auth";
 
-dotenv.config();
-connectToMongoDB();
+const start = async () =>{
+    await connectToMongoDB();
+    
+    const server = new ApolloServer({
+        typeDefs,
+        resolvers,
+        context: async ({ req }) =>{
+            const authHeader = req.headers.authorization;
+            const user = authHeader ? await getUserFromToken(authHeader!) : null;
+            return { user };
+        }
+    });
 
-const app = express();
-app.use(express.json());
-app.use("/api/auth", authRoutes);
-app.use("/api/products", productRoutes);
-app.use("/api/cart", cartRoutes);
+    await server.listen({port:4000});
+    console.log("Graphql funcionando")
+};
 
-app.use((req, res) => {
-    res.status(404).json({ message: "Not found" });
-});
-
-const port = 3000;
-app.listen(port, ()=>console.log(`El API comenzó en el puerto ${port}`));
+start().catch((err) =>{
+    console.error("Apollo server error: ", err)
+})
